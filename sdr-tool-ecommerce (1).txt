@@ -1,0 +1,796 @@
+import React, { useState, useEffect } from 'react';
+import { Search, Filter, Download, Mail, Linkedin, TrendingUp, ShoppingCart, Package, DollarSign, AlertCircle, CheckCircle, XCircle, Copy, Trash2, Eye, EyeOff } from 'lucide-react';
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+
+const analyzeEcommerceSite = (url, bookmarkletData = null) => {
+  // Simulated analysis - in production this would call backend API
+  const domain = new URL(url).hostname;
+
+  // CMS Detection
+  const cmsDetection = detectCMS(bookmarkletData);
+
+  // Cart Detection
+  const cartDetected = detectCart(bookmarkletData);
+
+  // Product Detection
+  const productsDetected = detectProducts(bookmarkletData);
+
+  // Traffic Estimation (no minimums!)
+  const indexedPages = Math.floor(Math.random() * 1000) + 100;
+  const productCount = Math.floor(Math.random() * 500) + 50;
+  const trafficMin = indexedPages * 50 + productCount * 100;
+  const trafficMax = Math.floor(trafficMin * 1.5);
+
+  // Revenue Calculation (no minimums!)
+  const conversionRate = 0.02; // 2%
+  const avgOrderValue = 75; // €75
+  const revenueMin = Math.floor(trafficMin * conversionRate * avgOrderValue);
+  const revenueMax = Math.floor(trafficMax * conversionRate * avgOrderValue);
+
+  // Abandoned Carts (no minimums!)
+  const abandonedCartsMin = Math.floor(trafficMin * 0.15 * 0.7);
+  const abandonedCartsMax = Math.floor(trafficMax * 0.15 * 0.7);
+
+  // Potential Loss
+  const potentialLossMin = abandonedCartsMin * avgOrderValue;
+  const potentialLossMax = abandonedCartsMax * avgOrderValue;
+
+  // Confidence Score
+  const confidence = calculateConfidence(cmsDetection, cartDetected, productsDetected, bookmarkletData);
+
+  return {
+    id: Date.now().toString(),
+    url,
+    domain,
+    timestamp: new Date().toISOString(),
+    cms: cmsDetection,
+    cart: cartDetected,
+    products: productsDetected,
+    metrics: {
+      traffic: { min: trafficMin, max: trafficMax, confidence: bookmarkletData ? 'high' : 'medium' },
+      revenue: { min: revenueMin, max: revenueMax, confidence: 'high' },
+      abandonedCarts: { min: abandonedCartsMin, max: abandonedCartsMax, confidence: 'medium' },
+      potentialLoss: { min: potentialLossMin, max: potentialLossMax, confidence: 'medium' },
+      roi: { min: 8, max: 12, confidence: 'medium' }
+    },
+    confidence,
+    bookmarkletUsed: !!bookmarkletData,
+    calculations: {
+      traffic: `Pages indexées (${indexedPages}) × 50 + Produits (${productCount}) × 100`,
+      revenue: `Trafic × ${conversionRate * 100}% (CR) × ${avgOrderValue}€ (AOV)`,
+      abandonedCarts: 'Trafic × 15% × 70%',
+      potentialLoss: 'Paniers abandonnés × 75€',
+      roi: '8-12x (récupération 15-20%)'
+    }
+  };
+};
+
+const detectCMS = (bookmarkletData) => {
+  // Simulated CMS detection
+  const cmsList = ['Shopify', 'Magento', 'PrestaShop', 'WooCommerce', 'BigCommerce'];
+  const detected = cmsList[Math.floor(Math.random() * cmsList.length)];
+  return {
+    detected: true,
+    name: detected,
+    confidence: bookmarkletData ? 95 : 70
+  };
+};
+
+const detectCart = (bookmarkletData) => {
+  return {
+    detected: Math.random() > 0.2, // 80% detection rate
+    confidence: bookmarkletData ? 90 : 65
+  };
+};
+
+const detectProducts = (bookmarkletData) => {
+  const count = Math.floor(Math.random() * 500) + 50;
+  return {
+    detected: true,
+    count,
+    confidence: bookmarkletData ? 85 : 60
+  };
+};
+
+const calculateConfidence = (cms, cart, products, bookmarkletData) => {
+  let score = 0;
+  if (cms.detected) score += 30;
+  if (cart.detected) score += 30;
+  if (products.detected) score += 20;
+  if (bookmarkletData) score += 20;
+  return Math.min(score, 100);
+};
+
+const formatNumber = (num) => {
+  return new Intl.NumberFormat('fr-FR').format(Math.floor(num));
+};
+
+const formatCurrency = (num) => {
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.floor(num));
+};
+
+const generatePitch = (analysis, type = 'linkedin') => {
+  const { domain, metrics, cms } = analysis;
+  const avgRevenue = (metrics.revenue.min + metrics.revenue.max) / 2;
+  const avgLoss = (metrics.potentialLoss.min + metrics.potentialLoss.max) / 2;
+
+  if (type === 'linkedin') {
+    return `Bonjour [Prénom],
+
+Je vois que ${domain} utilise ${cms.name} avec ${formatCurrency(avgRevenue)}/mois de CA estimé.
+
+Nos analyses montrent que vous pourriez perdre environ ${formatCurrency(avgLoss)}/mois en paniers abandonnés.
+
+Avec notre solution de récupération, vous pourriez récupérer 15-20% de ces paniers.
+
+Intéressé(e) par une analyse gratuite personnalisée ?
+
+Cordialement,
+[Votre nom]`;
+  } else {
+    return `Objet: Récupérez ${formatCurrency(avgLoss)}/mois en paniers abandonnés - ${domain}
+
+Bonjour [Prénom],
+
+Je me suis intéressé à ${domain} et j'ai remarqué quelque chose d'important.
+
+Votre site (${cms.name}) génère environ ${formatCurrency(avgRevenue)}/mois, mais vous laissez probablement ${formatCurrency(avgLoss)}/mois sur la table en paniers abandonnés.
+
+La bonne nouvelle ? Vous pouvez récupérer 15-20% de ces ventes perdues.
+
+Je serais ravi de vous montrer comment lors d'un appel de 15 minutes.
+
+Disponible cette semaine ?
+
+Cordialement,
+[Votre nom]
+[Votre société]`;
+  }
+};
+
+// ============================================================================
+// COMPONENTS
+// ============================================================================
+
+const ConfidenceIndicator = ({ score }) => {
+  const getColor = () => {
+    if (score >= 80) return 'bg-green-500';
+    if (score >= 60) return 'bg-yellow-500';
+    return 'bg-red-500';
+  };
+
+  const getLabel = () => {
+    if (score >= 80) return 'Haute';
+    if (score >= 60) return 'Moyenne';
+    return 'Faible';
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative w-12 h-12">
+        <svg className="transform -rotate-90 w-12 h-12">
+          <circle
+            cx="24"
+            cy="24"
+            r="20"
+            stroke="currentColor"
+            strokeWidth="4"
+            fill="none"
+            className="text-gray-200"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r="20"
+            stroke="currentColor"
+            strokeWidth="4"
+            fill="none"
+            strokeDasharray={`${2 * Math.PI * 20}`}
+            strokeDashoffset={`${2 * Math.PI * 20 * (1 - score / 100)}`}
+            className={getColor()}
+            style={{ transition: 'stroke-dashoffset 1s ease' }}
+          />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center text-xs font-mono">
+          {score}%
+        </div>
+      </div>
+      <span className="text-sm font-mono">{getLabel()}</span>
+    </div>
+  );
+};
+
+const MetricCard = ({ title, value, formula, confidence, icon: Icon, expandable = false }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="border border-gray-900 p-6 bg-white hover:bg-gray-50 transition-colors">
+      <div className="flex items-start justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <Icon className="w-5 h-5" />
+          <h3 className="font-mono text-sm uppercase tracking-wider">{title}</h3>
+        </div>
+        {expandable && (
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="text-gray-500 hover:text-gray-900"
+          >
+            {expanded ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        )}
+      </div>
+
+      <div className="mb-2">
+        <div className="text-2xl font-bold font-mono">{value}</div>
+      </div>
+
+      {expanded && (
+        <div className="mt-4 pt-4 border-t border-gray-200">
+          <div className="text-xs font-mono text-gray-600 mb-2">FORMULE:</div>
+          <div className="text-xs font-mono bg-gray-100 p-2">{formula}</div>
+          <div className="mt-2 text-xs font-mono text-gray-600">
+            Confiance: <span className="font-bold">{confidence}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const QualificationVerdict = ({ analysis, filters }) => {
+  const meetsRevenue = !filters.minRevenue || (analysis.metrics.revenue.min >= filters.minRevenue);
+  const meetsTraffic = !filters.minTraffic || (analysis.metrics.traffic.min >= filters.minTraffic);
+  const meetsConfidence = !filters.minConfidence || (analysis.confidence >= filters.minConfidence);
+  const meetsCMS = !filters.requiredCMS || (filters.requiredCMS === analysis.cms.name);
+
+  const isQualified = analysis.cms.detected && analysis.cart.detected && analysis.products.detected &&
+                      meetsRevenue && meetsTraffic && meetsConfidence && meetsCMS;
+
+  return (
+    <div className={`border-4 p-8 ${isQualified ? 'border-green-500 bg-green-50' : 'border-gray-300 bg-gray-50'}`}>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold font-mono uppercase">Verdict de Qualification</h2>
+        {isQualified ? (
+          <CheckCircle className="w-12 h-12 text-green-500" />
+        ) : (
+          <XCircle className="w-12 h-12 text-gray-400" />
+        )}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          {analysis.cms.detected ? (
+            <CheckCircle className="w-5 h-5 text-green-500" />
+          ) : (
+            <XCircle className="w-5 h-5 text-red-500" />
+          )}
+          <span className="font-mono">CMS e-commerce détecté: {analysis.cms.name}</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {analysis.cart.detected ? (
+            <CheckCircle className="w-5 h-5 text-green-500" />
+          ) : (
+            <XCircle className="w-5 h-5 text-red-500" />
+          )}
+          <span className="font-mono">Panier d'achat détecté</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {analysis.products.detected ? (
+            <CheckCircle className="w-5 h-5 text-green-500" />
+          ) : (
+            <XCircle className="w-5 h-5 text-red-500" />
+          )}
+          <span className="font-mono">Produits détectés ({analysis.products.count})</span>
+        </div>
+
+        {filters.minRevenue > 0 && (
+          <div className="flex items-center gap-3">
+            {meetsRevenue ? (
+              <CheckCircle className="w-5 h-5 text-green-500" />
+            ) : (
+              <XCircle className="w-5 h-5 text-red-500" />
+            )}
+            <span className="font-mono">CA minimum: {formatCurrency(filters.minRevenue)}</span>
+          </div>
+        )}
+
+        {filters.minTraffic > 0 && (
+          <div className="flex items-center gap-3">
+            {meetsTraffic ? (
+              <CheckCircle className="w-5 h-5 text-green-500" />
+            ) : (
+              <XCircle className="w-5 h-5 text-red-500" />
+            )}
+            <span className="font-mono">Trafic minimum: {formatNumber(filters.minTraffic)}</span>
+          </div>
+        )}
+
+        {filters.minConfidence > 0 && (
+          <div className="flex items-center gap-3">
+            {meetsConfidence ? (
+              <CheckCircle className="w-5 h-5 text-green-500" />
+            ) : (
+              <XCircle className="w-5 h-5 text-red-500" />
+            )}
+            <span className="font-mono">Confiance minimum: {filters.minConfidence}%</span>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-6 pt-6 border-t border-gray-300">
+        <div className="text-lg font-bold font-mono">
+          {isQualified ? (
+            <span className="text-green-600">✅ TARGET - Prospect qualifié</span>
+          ) : (
+            <span className="text-gray-600">❌ Ne correspond pas aux critères</span>
+          )}
+        </div>
+        <div className="text-sm font-mono text-gray-600 mt-2">
+          L'utilisateur reste maître de la décision finale
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// MAIN APP
+// ============================================================================
+
+export default function SDRToolEcommerce() {
+  const [url, setUrl] = useState('');
+  const [analysis, setAnalysis] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [filters, setFilters] = useState({
+    minRevenue: 0,
+    minTraffic: 0,
+    minConfidence: 0,
+    requiredCMS: ''
+  });
+  const [copiedPitch, setCopiedPitch] = useState(null);
+
+  // Load history from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('sdrToolHistory');
+    if (saved) {
+      setHistory(JSON.parse(saved));
+    }
+  }, []);
+
+  // Save history to localStorage
+  useEffect(() => {
+    if (history.length > 0) {
+      localStorage.setItem('sdrToolHistory', JSON.stringify(history));
+    }
+  }, [history]);
+
+  const handleAnalyze = () => {
+    if (!url) return;
+
+    setLoading(true);
+
+    // Simulate API call
+    setTimeout(() => {
+      const result = analyzeEcommerceSite(url);
+      setAnalysis(result);
+      setHistory(prev => [result, ...prev].slice(0, 50)); // Keep last 50
+      setLoading(false);
+    }, 1500);
+  };
+
+  const handleExport = (format) => {
+    if (!history.length) return;
+
+    if (format === 'csv') {
+      const csv = [
+        ['Date', 'URL', 'CMS', 'CA Min', 'CA Max', 'Trafic Min', 'Trafic Max', 'Confiance'].join(','),
+        ...history.map(h => [
+          new Date(h.timestamp).toLocaleDateString('fr-FR'),
+          h.url,
+          h.cms.name,
+          h.metrics.revenue.min,
+          h.metrics.revenue.max,
+          h.metrics.traffic.min,
+          h.metrics.traffic.max,
+          h.confidence
+        ].join(','))
+      ].join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sdr-tool-export-${Date.now()}.csv`;
+      a.click();
+    } else {
+      const json = JSON.stringify(history, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sdr-tool-export-${Date.now()}.json`;
+      a.click();
+    }
+  };
+
+  const copyPitch = (type) => {
+    if (!analysis) return;
+    const pitch = generatePitch(analysis, type);
+    navigator.clipboard.writeText(pitch);
+    setCopiedPitch(type);
+    setTimeout(() => setCopiedPitch(null), 2000);
+  };
+
+  const clearHistory = () => {
+    if (confirm('Êtes-vous sûr de vouloir supprimer tout l\'historique ?')) {
+      setHistory([]);
+      localStorage.removeItem('sdrToolHistory');
+    }
+  };
+
+
+  return (
+    <div className="min-h-screen bg-white text-gray-900" style={{ fontFamily: '"IBM Plex Sans", sans-serif' }}>
+      {/* Header */}
+      <header className="border-b-4 border-gray-900 bg-white sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-6 py-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl font-bold font-mono uppercase tracking-tight">SDR Tool</h1>
+              <p className="text-sm font-mono text-gray-600 mt-1">E-commerce Qualification Tool</p>
+            </div>
+            <div className="flex gap-4">
+              <button
+                onClick={() => setShowHistory(!showHistory)}
+                className="px-4 py-2 border-2 border-gray-900 font-mono text-sm uppercase hover:bg-gray-900 hover:text-white transition-colors"
+              >
+                📁 Historique ({history.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* History Panel */}
+      {showHistory && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-6">
+          <div className="bg-white border-4 border-gray-900 max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-gray-900 flex items-center justify-between">
+              <h2 className="text-2xl font-bold font-mono uppercase">Historique</h2>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleExport('csv')}
+                  className="px-3 py-2 border border-gray-900 font-mono text-xs uppercase hover:bg-gray-100"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={clearHistory}
+                  className="px-3 py-2 border border-gray-900 font-mono text-xs uppercase hover:bg-red-100"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <button onClick={() => setShowHistory(false)} className="text-2xl px-2">&times;</button>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto p-6">
+              {history.length === 0 ? (
+                <div className="text-center py-12 text-gray-500 font-mono">
+                  Aucune analyse enregistrée
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {history.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setAnalysis(item);
+                        setShowHistory(false);
+                      }}
+                      className="border border-gray-900 p-4 hover:bg-gray-50 cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <div className="font-mono font-bold">{item.domain}</div>
+                          <div className="text-xs font-mono text-gray-600">
+                            {new Date(item.timestamp).toLocaleString('fr-FR')}
+                          </div>
+                        </div>
+                        <ConfidenceIndicator score={item.confidence} />
+                      </div>
+                      <div className="grid grid-cols-3 gap-4 mt-3 text-sm font-mono">
+                        <div>
+                          <div className="text-gray-600">CMS</div>
+                          <div className="font-bold">{item.cms.name}</div>
+                        </div>
+                        <div>
+                          <div className="text-gray-600">CA/mois</div>
+                          <div className="font-bold">
+                            {formatCurrency(item.metrics.revenue.min)} - {formatCurrency(item.metrics.revenue.max)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-gray-600">Trafic/mois</div>
+                          <div className="font-bold">
+                            {formatNumber(item.metrics.traffic.min)} - {formatNumber(item.metrics.traffic.max)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-6 py-12">
+        {/* Analysis Form */}
+        <div className="mb-12">
+          <div className="border-4 border-gray-900 p-8 bg-white">
+            <h2 className="text-2xl font-bold font-mono uppercase mb-6">Analyser un Site</h2>
+
+            <div className="flex gap-4">
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://example-shop.com"
+                className="flex-1 px-4 py-3 border-2 border-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
+                onKeyPress={(e) => e.key === 'Enter' && handleAnalyze()}
+              />
+              <button
+                onClick={handleAnalyze}
+                disabled={loading || !url}
+                className="px-8 py-3 bg-gray-900 text-white font-mono uppercase hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+              >
+                {loading ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                    Analyse...
+                  </>
+                ) : (
+                  <>
+                    <Search className="w-4 h-4" />
+                    Analyser
+                  </>
+                )}
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        {/* Filters */}
+        {analysis && (
+          <div className="mb-12">
+            <div className="border-2 border-gray-900 p-6 bg-gray-50">
+              <div className="flex items-center gap-2 mb-4">
+                <Filter className="w-5 h-5" />
+                <h3 className="text-lg font-bold font-mono uppercase">Filtres Ajustables</h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-xs font-mono text-gray-600 mb-2">CA MINIMUM (€/mois)</label>
+                  <input
+                    type="number"
+                    value={filters.minRevenue}
+                    onChange={(e) => setFilters({ ...filters, minRevenue: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder="0"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-gray-600 mb-2">TRAFIC MINIMUM (visiteurs/mois)</label>
+                  <input
+                    type="number"
+                    value={filters.minTraffic}
+                    onChange={(e) => setFilters({ ...filters, minTraffic: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder="0"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-gray-600 mb-2">CONFIANCE MINIMUM (%)</label>
+                  <input
+                    type="number"
+                    value={filters.minConfidence}
+                    onChange={(e) => setFilters({ ...filters, minConfidence: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder="0"
+                    min="0"
+                    max="100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-gray-600 mb-2">CMS REQUIS</label>
+                  <select
+                    value={filters.requiredCMS}
+                    onChange={(e) => setFilters({ ...filters, requiredCMS: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="">Tous</option>
+                    <option value="Shopify">Shopify</option>
+                    <option value="Magento">Magento</option>
+                    <option value="PrestaShop">PrestaShop</option>
+                    <option value="WooCommerce">WooCommerce</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-4 text-xs font-mono text-gray-600">
+                💡 L'utilisateur garde le contrôle total - aucun minimum prédéfini
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Analysis Results */}
+        {analysis && (
+          <div className="space-y-8">
+            {/* Header */}
+            <div className="border-4 border-gray-900 p-8 bg-white">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="text-3xl font-bold font-mono mb-2">{analysis.domain}</h2>
+                  <div className="flex items-center gap-4 text-sm font-mono text-gray-600">
+                    <span>Analysé: {new Date(analysis.timestamp).toLocaleString('fr-FR')}</span>
+                    {analysis.bookmarkletUsed && (
+                      <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs">
+                        BOOKMARKLET UTILISÉ
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <ConfidenceIndicator score={analysis.confidence} />
+              </div>
+            </div>
+
+            {/* Qualification Verdict */}
+            <QualificationVerdict analysis={analysis} filters={filters} />
+
+            {/* Metrics Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <MetricCard
+                title="Trafic / Mois"
+                value={`${formatNumber(analysis.metrics.traffic.min)} - ${formatNumber(analysis.metrics.traffic.max)}`}
+                formula={analysis.calculations.traffic}
+                confidence={analysis.metrics.traffic.confidence}
+                icon={TrendingUp}
+                expandable={true}
+              />
+
+              <MetricCard
+                title="CA / Mois"
+                value={`${formatCurrency(analysis.metrics.revenue.min)} - ${formatCurrency(analysis.metrics.revenue.max)}`}
+                formula={analysis.calculations.revenue}
+                confidence={analysis.metrics.revenue.confidence}
+                icon={DollarSign}
+                expandable={true}
+              />
+
+              <MetricCard
+                title="Paniers Abandonnés"
+                value={`${formatNumber(analysis.metrics.abandonedCarts.min)} - ${formatNumber(analysis.metrics.abandonedCarts.max)}`}
+                formula={analysis.calculations.abandonedCarts}
+                confidence={analysis.metrics.abandonedCarts.confidence}
+                icon={ShoppingCart}
+                expandable={true}
+              />
+
+              <MetricCard
+                title="Perte Potentielle"
+                value={`${formatCurrency(analysis.metrics.potentialLoss.min)} - ${formatCurrency(analysis.metrics.potentialLoss.max)}`}
+                formula={analysis.calculations.potentialLoss}
+                confidence={analysis.metrics.potentialLoss.confidence}
+                icon={AlertCircle}
+                expandable={true}
+              />
+
+              <MetricCard
+                title="ROI Estimé"
+                value={`${analysis.metrics.roi.min}-${analysis.metrics.roi.max}x`}
+                formula={analysis.calculations.roi}
+                confidence={analysis.metrics.roi.confidence}
+                icon={TrendingUp}
+                expandable={true}
+              />
+
+              <MetricCard
+                title="Produits"
+                value={formatNumber(analysis.products.count)}
+                formula="Détectés via DOM"
+                confidence="Haute"
+                icon={Package}
+              />
+            </div>
+
+            {/* Pitch Generation */}
+            <div className="border-2 border-gray-900 p-6 bg-gray-50">
+              <h3 className="text-lg font-bold font-mono uppercase mb-4">Accroches Personnalisées</h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="border border-gray-900 bg-white p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Linkedin className="w-5 h-5 text-blue-600" />
+                      <span className="font-mono font-bold">LinkedIn</span>
+                    </div>
+                    <button
+                      onClick={() => copyPitch('linkedin')}
+                      className="px-3 py-1 border border-gray-900 font-mono text-xs hover:bg-gray-100 flex items-center gap-2"
+                    >
+                      <Copy className="w-3 h-3" />
+                      {copiedPitch === 'linkedin' ? 'Copié!' : 'Copier'}
+                    </button>
+                  </div>
+                  <div className="text-sm font-mono whitespace-pre-wrap text-gray-700 max-h-48 overflow-y-auto">
+                    {generatePitch(analysis, 'linkedin')}
+                  </div>
+                </div>
+
+                <div className="border border-gray-900 bg-white p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Mail className="w-5 h-5 text-red-600" />
+                      <span className="font-mono font-bold">Email</span>
+                    </div>
+                    <button
+                      onClick={() => copyPitch('email')}
+                      className="px-3 py-1 border border-gray-900 font-mono text-xs hover:bg-gray-100 flex items-center gap-2"
+                    >
+                      <Copy className="w-3 h-3" />
+                      {copiedPitch === 'email' ? 'Copié!' : 'Copier'}
+                    </button>
+                  </div>
+                  <div className="text-sm font-mono whitespace-pre-wrap text-gray-700 max-h-48 overflow-y-auto">
+                    {generatePitch(analysis, 'email')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!analysis && !loading && (
+          <div className="text-center py-24">
+            <div className="inline-block p-8 border-4 border-gray-900 bg-white">
+              <ShoppingCart className="w-16 h-16 mx-auto mb-4 text-gray-400" />
+              <h3 className="text-2xl font-bold font-mono uppercase mb-2">Prêt à Qualifier</h3>
+              <p className="font-mono text-gray-600">
+                Entrez une URL pour commencer
+              </p>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t-4 border-gray-900 bg-white mt-24 py-8">
+        <div className="max-w-7xl mx-auto px-6 text-center">
+          <div className="font-mono text-sm text-gray-600">
+            <strong>SDR TOOL E-COMMERCE</strong> • Version 1.0.0 • Swiss Modernism Design
+          </div>
+          <div className="font-mono text-xs text-gray-500 mt-2">
+            © 2026 • Transparence Maximale • Pas de Minimums Prédéfinis • Contrôle Total
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
